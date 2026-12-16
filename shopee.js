@@ -8,7 +8,39 @@
   const NEXT = { new: 'Mark checked', checked: 'Put in cart', cart: 'Bought' };
   const NEXT_KEY = { new: 'checked', checked: 'cart' };
   const PREV_KEY = { checked: 'new', cart: 'checked' };
-  let filter = 'all', editingId = null, pendingImg;
+  let filter = 'all', labelFilter = 'all', editingId = null, pendingImg;
+
+  /* labels: [id, emoji, title]. An item keeps `label` only when someone picks one;
+     otherwise the label is guessed from the name each time, so renaming an item re-guesses it. */
+  const LABELS = [
+    ['car', '🚗', 'Car'], ['gadgets', '📱', 'Gadgets'], ['computer', '💻', 'Computer'], ['home', '🏠', 'Home'],
+    ['kitchen', '🍳', 'Kitchen'], ['baby', '👶', 'Baby'], ['clothes', '👕', 'Clothes & Bags'], ['beauty', '💄', 'Beauty & Health'],
+    ['tools', '🔧', 'Tools'], ['pets', '🐾', 'Pets'], ['hobby', '🎮', 'Toys & Hobbies'], ['other', '📦', 'Other']
+  ];
+  // whole words, plural "s"/"es" allowed. First rule that matches wins, so order matters (a "car phone holder" is Car).
+  const W = (...w) => new RegExp('\\b(?:' + w.join('|') + ')(?:s|es)?\\b', 'i');
+  const LRULES = [
+    ['car', W('car', 'cars', 'dash ?cam', 'dashcam', 'vehicle', 'automotive', 'tire', 'tyre', 'wiper', 'steering', 'seat cover', 'windshield', 'sun ?shade', 'obd', 'obd2', 'jump starter', 'motor', 'motorcycle', 'motorbike', 'helmet', 'rear ?view', 'reverse camera', 'parking', 'tint', 'engine', 'coolant', 'car wash', 'dashboard')],
+    ['baby', W('baby', 'babies', 'infant', 'toddler', 'newborn', 'diaper', 'nappy', 'nappies', 'feeding bottle', 'pacifier', 'stroller', 'crib', 'onesie', 'teether', 'breast ?pump', 'nursing', 'bib', 'playpen', 'kid', 'kids', 'children', 'maternity')],
+    ['pets', W('pet', 'dog', 'cat', 'puppy', 'puppies', 'kitten', 'leash', 'litter', 'kibble', 'aquarium', 'fish tank')],
+    ['computer', W('laptop', 'pc', 'computer', 'keyboard', 'mouse', 'mice', 'monitor', 'ssd', 'hdd', 'hard ?drive', 'hard ?disk', 'nvme', 'm\\.2', 'ram', 'ddr[345]', 'motherboard', 'gpu', 'graphics card', 'router', 'wi-?fi', 'ethernet', 'lan', 'rj45', 'network switch', 'gigabit', 'usb hub', 'nas', 'synology', 'webcam', 'printer', 'ink', 'cpu', 'processor', 'cooling pad', 'docking', 'flash ?drive')],
+    ['tools', W('tool', 'toolbox', 'drill', 'screwdriver', 'wrench', 'plier', 'hammer', 'saw', 'tape', 'glue', 'sealant', 'cable ties?', 'zip ties?', 'ladder', 'multimeter', 'soldering', 'extension cord', 'power strip', 'outlet', 'socket', 'bolt', 'screw', 'paint', 'hardware', 'pipe', 'faucet')],
+    ['gadgets', W('phone', 'iphone', 'android', 'samsung', 'phone case', 'screen protector', 'tempered glass', 'charger', 'cable', 'power ?bank', 'earbud', 'earphone', 'headphone', 'headset', 'airpods', 'bluetooth', 'speaker', 'smart ?watch', 'watch', 'tablet', 'ipad', 'camera', 'cctv', 'tapo', 'gopro', 'tripod', 'selfie', 'ring light', 'microphone', 'mic', 'adapter', 'magsafe', 'stylus', 'kindle', 'smart plug', 'alexa', 'echo dot', 'gadget', 'remote')],
+    ['kitchen', W('kitchen', 'pan', 'pot', 'wok', 'knife', 'knives', 'chopping', 'cutting board', 'spatula', 'ladle', 'utensil', 'cutlery', 'spoon', 'fork', 'plate', 'bowl', 'mug', 'cup', 'tumbler', 'water bottle', 'food container', 'lunch ?box', 'air ?fryer', 'rice cooker', 'blender', 'kettle', 'oven', 'toaster', 'mixer', 'coffee', 'dish rack', 'apron', 'cookware', 'baking')],
+    ['beauty', W('skin ?care', 'serum', 'toner', 'moisturi[sz]er', 'sunscreen', 'sunblock', 'facial', 'face wash', 'cleanser', 'lotion', 'soap', 'shampoo', 'conditioner', 'perfume', 'cologne', 'deodorant', 'make ?up', 'lipstick', 'lip', 'mascara', 'foundation', 'nail', 'hair', 'comb', 'brush', 'razor', 'shaver', 'trimmer', 'toothbrush', 'toothpaste', 'vitamin', 'supplement', 'medicine', 'thermometer', 'first aid', 'mask', 'massage', 'massager', 'health')],
+    ['clothes', W('shirt', 't-?shirt', 'tee', 'polo', 'blouse', 'dress', 'skirt', 'pants', 'jeans', 'shorts', 'leggings', 'jacket', 'hoodie', 'sweater', 'underwear', 'bra', 'socks', 'shoe', 'sneaker', 'sandal', 'slipper', 'flip ?flop', 'heels', 'boots', 'bag', 'backpack', 'wallet', 'belt', 'cap', 'hat', 'sunglasses', 'clothes', 'clothing', 'uniform', 'pajama', 'jersey')],
+    ['hobby', W('toy', 'lego', 'puzzle', 'board game', 'card game', 'game', 'gaming', 'controller', 'playstation', 'ps[45]', 'nintendo', 'xbox', 'figure', 'figurine', 'plush', 'doll', 'book', 'novel', 'notebook', 'journal', 'planner', 'pen', 'pencil', 'art', 'craft', 'guitar', 'ball', 'bike', 'bicycle', 'fishing', 'camping', 'yoga', 'dumbbell', 'fitness')],
+    ['home', W('home', 'house', 'bed', 'bedsheet', 'bed sheet', 'pillow', 'blanket', 'comforter', 'mattress', 'curtain', 'blinds', 'rug', 'carpet', 'mat', 'towel', 'organizer', 'storage', 'box', 'basket', 'shelf', 'shelves', 'rack', 'cabinet', 'drawer', 'hanger', 'lamp', 'light', 'bulb', 'led strip', 'fan', 'aircon', 'humidifier', 'purifier', 'vacuum', 'mop', 'broom', 'trash', 'bin', 'hook', 'mirror', 'clock', 'furniture', 'chair', 'table', 'desk', 'sofa', 'decor', 'plant', 'laundry', 'iron', 'cleaning', 'dehumidifier')]
+  ];
+  const guessLabel = name => { const n = String(name || ''); if (!n || n === DEFAULT_NAME) return 'other'; const r = LRULES.find(x => x[1].test(n)); return r ? r[0] : 'other'; };
+  const labelKey = i => String(i.label || '').trim() || guessLabel(cleanName(i.name));
+  const labelInfo = k => { const p = LABELS.find(l => l[0] === k); return p ? { emoji: p[1], title: p[2] } : { emoji: '🏷️', title: k }; };
+  // typed text -> a preset id (matched by id or title, any case) or a custom label of up to 24 characters
+  const normLabel = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (!t) return ''; const l = t.toLowerCase(); const p = LABELS.find(x => x[0] === l || x[2].toLowerCase() === l); return p ? p[0] : t.slice(0, 24); };
+  const customLabels = () => [...new Set(list().map(i => String(i.label || '').trim()).filter(k => k && !LABELS.some(l => l[0] === k)))].sort((a, b) => a.localeCompare(b));
+  const labelOrder = k => { const n = LABELS.findIndex(l => l[0] === k); return n < 0 ? LABELS.length : n; };
+  const labelOptions = (cur, pinned) => [...LABELS.map(l => l[0]), ...customLabels()].map(k => { const L = labelInfo(k); return `<option value="${esc(k)}"${k === cur ? ' selected' : ''}>${L.emoji} ${esc(L.title)}</option>`; }).join('')
+    + '<option value="__new">✏️ New label…</option>' + (pinned ? '<option value="__auto">✨ Back to auto</option>' : '');
   const list = () => state.shopee || [];
   const mut = fn => mutate(s => { s.shopee = s.shopee || []; fn(s.shopee); });
 
@@ -126,7 +158,10 @@
     const it = list().find(i => i.id === id); if (!it) return;
     editingId = id;
     const set = (k, v) => { $('#se' + k).value = v ?? ''; };
-    set('Name', it.name === DEFAULT_NAME ? '' : cleanName(it.name)); set('Url', it.url); set('Sale', it.sale); set('Stage', it.stage || 'new');
+    set('Name', it.name === DEFAULT_NAME ? '' : cleanName(it.name)); set('Url', it.url);
+    $('#sLabelList').innerHTML = [...LABELS.map(l => l[2]), ...customLabels()].map(t => `<option value="${esc(t)}">`).join('');
+    const auto = labelInfo(guessLabel(cleanName(it.name)));
+    set('Label', it.label ? labelInfo(String(it.label).trim()).title : ''); $('#seLabel').placeholder = `Auto: ${auto.emoji} ${auto.title}`; set('Sale', it.sale); set('Stage', it.stage || 'new');
     set('Voucher', it.voucher); set('Note', it.note);
     set('Price', it.price || ''); set('Orig', it.orig || '');
     set('Qty', it.qty || 1);
@@ -175,12 +210,19 @@
       ...saleKeys.map(s => ['sale:' + s, `🎯 ${s} ${act.filter(i => i.sale === s).length}`])];
     if (!chips.some(c => c[0] === filter)) filter = 'all';
     $('#sChips').innerHTML = chips.map(([k, l]) => `<button class="chip${k === filter ? ' on' : ''}" data-sf="${k}">${l}</button>`).join('');
+    const lkeys = [...new Set(act.map(labelKey))].sort((a, b) => labelOrder(a) - labelOrder(b) || a.localeCompare(b));
+    if (labelFilter !== 'all' && !lkeys.includes(labelFilter)) labelFilter = 'all';
+    $('#sLabelChips').hidden = !act.length;
+    $('#sLabelChips').innerHTML = `<button class="chip${labelFilter === 'all' ? ' on' : ''}" data-slf="all">All labels</button>` + lkeys.map(k => {
+      const L = labelInfo(k); return `<button class="chip${k === labelFilter ? ' on' : ''}" data-slf="${esc(k)}">${L.emoji} ${esc(L.title)} ${act.filter(i => labelKey(i) === k).length}</button>`;
+    }).join('');
 
     const shown = act.map((it, n) => ({ it, n })).filter(({ it }) =>
-      filter === 'all' || (filter.startsWith('sale:') ? it.sale === filter.slice(5) : (it.stage || 'new') === filter));
+      (filter === 'all' || (filter.startsWith('sale:') ? it.sale === filter.slice(5) : (it.stage || 'new') === filter))
+      && (labelFilter === 'all' || labelKey(it) === labelFilter));
     $('#sEmpty').hidden = shown.length > 0;
     $('#sList').innerHTML = shown.map(({ it, n }) => {
-      const d = disc(it), st = it.stage || 'new', pic = picSrc(it), ex = extraOff(it);
+      const d = disc(it), st = it.stage || 'new', pic = picSrc(it), ex = extraOff(it), lk = labelKey(it), L = labelInfo(lk);
       return `<li class="item${n === 0 ? ' next' : ''}" data-id="${it.id}">
         <div class="rankcol"><div class="rank">${n + 1}</div>${shown.length > 1 ? GRIP : ''}</div>
         <div>
@@ -191,7 +233,7 @@
               <div class="price">${it.price ? peso(it.price) : '<span class="muted">no price yet</span>'}${d ? `<s>${peso(it.orig)}</s><em>-${d}%</em>` : ''}${ex ? `<span class="final">→ ${peso(finalPrice(it))} after vouchers</span>` : ''}</div>
             </div>
           </a>
-          ${it.sale ? `<div class="tags"><span class="tag2">🎯 ${esc(it.sale)}</span></div>` : ''}
+          <div class="tags"><span class="slabel${it.label ? '' : ' auto'}" title="Change label">${L.emoji} ${esc(L.title)}<select data-slabel="${it.id}" aria-label="Label: ${esc(L.title)}. Tap to change">${labelOptions(lk, !!it.label)}</select></span>${it.sale ? `<span class="tag2">🎯 ${esc(it.sale)}</span>` : ''}</div>
           ${it.voucher ? `<div class="note">🎟 ${esc(it.voucher)}</div>` : ''}
           ${it.note ? `<div class="note">${esc(it.note)}</div>` : ''}
           <div class="meta">${avatar(it.addedBy)}<span>· Added ${fmtDate(it.addedAt)} (${ago(it.addedAt)})</span></div>
@@ -208,7 +250,7 @@
     $('#sBoughtCount').textContent = done.length ? `(${done.length})` : '';
     $('#sHistory').innerHTML = done.map(it => `<li class="item done" data-id="${it.id}">
       <div class="rank">${svg('check').replace('<svg', '<svg width="18" height="18" style="fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round"')}</div>
-      <div><div class="title">${esc(it.name)}${it.qty > 1 ? ` <span class="qty">×${it.qty}</span>` : ''}</div>
+      <div><div class="title">${labelInfo(labelKey(it)).emoji} ${esc(it.name)}${it.qty > 1 ? ` <span class="qty">×${it.qty}</span>` : ''}</div>
         <div class="meta">${it.price ? peso(finalPrice(it)) + ' · ' : ''}Bought ${fmtDate(it.boughtAt)}${it.boughtBy ? ' · ' + avatar(it.boughtBy) : ''}</div></div>
       <div class="actions"><button class="restore" data-sa="restore">↩ Back to list</button>${ib('del', 'Delete', 'trash')}</div></li>`).join('');
   }
@@ -219,6 +261,13 @@
   $('#sAddTop').addEventListener('click', () => { if ($('#sAddForm').reportValidity()) add(true); });
   makeSortable($('#sList'), { item: '.item', handle: '.grip', id: el => el.dataset.id, onDrop: ids => mut(arr => reorderSlots(arr, ids)) });
   $('#sChips').addEventListener('click', e => { const b = e.target.closest('[data-sf]'); if (b) { filter = b.dataset.sf; render(); } });
+  $('#sLabelChips').addEventListener('click', e => { const b = e.target.closest('[data-slf]'); if (b) { labelFilter = b.dataset.slf; render(); } });
+  $('#paneShopee').addEventListener('change', e => {
+    const id = e.target.dataset && e.target.dataset.slabel; if (!id) return;
+    let v = e.target.value;
+    if (v === '__new') { v = normLabel(prompt('Name the new label (for example: Gifts, For JD, Bedroom)') || ''); if (!v) { render(); return; } }
+    mut(arr => { const x = arr.find(i => i.id === id); if (!x) return; if (v === '__auto') delete x.label; else x.label = v; });
+  });
   $('#paneShopee').addEventListener('click', e => {
     const b = e.target.closest('button[data-sa]'); if (!b) return;
     const id = b.closest('li').dataset.id;
@@ -232,8 +281,8 @@
     if (!(e.submitter && e.submitter.value === 'save')) return;
     const num = id => $(id).value === '' ? '' : +$(id).value, v = id => $(id).value.trim();
     const vals = { name: v('#seName'), url: v('#seUrl'), price: +$('#sePrice').value || 0, orig: +$('#seOrig').value || 0, qty: +$('#seQty').value || 1, extra: +$('#seExtra').value || 0, imgUrl: v('#seImg'), sale: $('#seSale').value, stage: $('#seStage').value, voucher: v('#seVoucher'), note: v('#seNote') };
-    const img = pendingImg;
-    mut(arr => { const it = arr.find(i => i.id === editingId); if (!it) return; Object.assign(it, vals, { name: vals.name || it.name, url: vals.url || it.url }); if (img !== undefined) it.img = img; });
+    const img = pendingImg, label = normLabel($('#seLabel').value);
+    mut(arr => { const it = arr.find(i => i.id === editingId); if (!it) return; Object.assign(it, vals, { name: vals.name || it.name, url: vals.url || it.url }); if (img !== undefined) it.img = img; if (label) it.label = label; else delete it.label; });
     if (img && sizeKB() > 700) toast('List is getting big — use image links instead of photos for new items');
   });
   $('#seCancel').addEventListener('click', () => $('#sEditDlg').close());

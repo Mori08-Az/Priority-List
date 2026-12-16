@@ -93,6 +93,7 @@
     <section>
       <h2>Shopee to buy</h2>
       <div id="sChips" class="chips"></div>
+      <div id="sLabelChips" class="chips labelchips"></div>
       <ol id="sList" class="list"></ol>
       <div id="sEmpty" class="empty" hidden><div class="empty-icon">✓</div><p>Nothing here.</p><small>Paste a Shopee link above.</small></div>
     </section>
@@ -158,6 +159,8 @@
   <form method="dialog" id="sEditForm">
     <h3>Edit item</h3>
     <label>Name<input id="seName" placeholder="Paste the product name from Shopee"></label>
+    <label>Label (leave empty to let the app guess)<input id="seLabel" list="sLabelList" autocomplete="off" maxlength="24"></label>
+    <datalist id="sLabelList"></datalist>
     <label>Link<input id="seUrl" inputmode="url"></label>
     <div class="row">
       <label>Price now<input id="sePrice" type="number" min="0" step="0.01" inputmode="decimal"></label>
